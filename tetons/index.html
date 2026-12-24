@@ -126,8 +126,16 @@ ol.st select{width:auto;min-height:36px;padding:2px 6px;border-width:2px;font-si
 #lb{position:fixed;inset:0;z-index:30;background:#0a0e20ee;display:grid;place-items:center;padding:16px}#lb img{max-width:100%;max-height:78vh;border:5px solid #fff;border-radius:16px}#lb p{color:#fff;text-align:center;margin-top:10px}#lb button{position:absolute;right:14px;top:14px}
 #toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:40;background:var(--sun);color:#1d2440;border:3px solid #1d2440;border-radius:14px;padding:9px 16px;font-weight:900;box-shadow:0 5px 0 #1d2440;max-width:90%}
 </style>
+<style>
+#fly{position:fixed;inset:0;z-index:21;background:#0a0e20;color:#fff;overflow:hidden}#fly canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#ftop{position:absolute;left:12px;right:12px;top:12px;display:flex;gap:7px}#ftop button,#fbar button{min-height:42px;padding:2px 13px;border-width:2px;box-shadow:0 3px 0 var(--ink);font-size:15px}#ftop .sp{margin-left:auto}#ftop [aria-pressed=true]{background:var(--sun);color:#1d2440}
+#fcap{position:absolute;left:18px;right:18px;bottom:84px;text-shadow:0 2px 10px #000,0 0 3px #000;max-width:620px;pointer-events:none}#fcap b{font:400 clamp(30px,5vw,54px)/1 "Lilita One",sans-serif;display:block}#fcap p{font-size:17px;margin:6px 0 0}#fcap small{display:block;font-size:13px;opacity:.9;margin-top:5px}
+#fbar{position:absolute;left:12px;right:12px;bottom:16px;display:flex;gap:8px;align-items:center}#fbar [data-f=prev] svg{transform:rotate(-90deg)}#fbar [data-f=next] svg{transform:rotate(-90deg)}#fbar button{flex:none}
+#fdots{flex:1;display:flex;gap:4px;justify-content:center}#fdots button{flex:1 1 0;max-width:46px;min-height:44px;height:44px;padding:0;border:0;background:none;box-shadow:none}#fdots button::before{content:"";width:100%;height:6px;border-radius:9px;background:#ffffff77;box-shadow:0 0 4px #0008}#fdots [aria-current]::before{background:var(--sun)}
+@media(max-width:600px){#ftop{gap:5px;left:9px;right:9px}#ftop button{font-size:13px;padding:2px 9px}}
+</style>
 <section id="ride" hidden aria-label="Photo ride"><canvas></canvas><div id="rtop"></div><div id="rcap"></div><div id="rbar"><button id="rplay" class="sun">Pause</button><input type="range" id="rpos" min="0" max="1000" value="0" aria-label="Position along the ride"><button id="rspd">Zip</button></div></section>
 <div id="lb" hidden></div><div id="toast" hidden role="status"></div>
 <script>window.TRIP_SHARE='https://textdb.dev/api/data/teton-road-6653d72b6f344c888484817a89b21417'</script>
-<script src="art.js?v=3"></script><script src="app.js?v=3"></script><script src="ride.js?v=3"></script>
+<script src="art.js?v=4"></script><script src="app.js?v=4"></script><script src="ride.js?v=4"></script><script src="fly.js?v=4"></script>
 </body></html>
