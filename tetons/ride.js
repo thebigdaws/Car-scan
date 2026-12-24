@@ -8,7 +8,7 @@ window.startRide=k=>{who=k;const seq=k=='t'?[]:R[k].nodes.map(n=>n.id).filter((x
  const all=PH.moose||[],t=k=='t'?all:all.slice(0,14);t.forEach((x,i)=>{if(i%3==0||k=='t'&&i%2==0){stops.push({z,n:x.t,b:i?'':N.moose.b,id:'moose',r:'teton',x});items.push({z,x:0,x0:x,c:1});z+=4.6}else{items.push({z:z,x:i%2?-4.1:4.1,x0:x});z+=k=='t'?6:4.6}});
  end=z+2;cam=0;vel=0;capt=-1;auto=!calm;window.riding=true;el.hidden=false;ui();size();lt=performance.now();requestAnimationFrame(tick)};
 window.endRide=()=>{window.riding=false;el.hidden=true;dirty()};
-function ui(){$('#rtop').innerHTML=[['w','Will & Hayley'],['b','Brady & Meghan'],['t','Tetons']].map(([k,t])=>`<button data-k="${k}" aria-pressed="${k==who}">${t}</button>`).join('')+'<button class="sp" data-k="x">Close</button>';$('#rplay').textContent=auto?'Pause':'Go';$('#rspd').textContent={.6:'Cruise',1:'Zip',2.2:'Warp'}[zip]}
+function ui(){$('#rtop').innerHTML=[['w','Will<i> & Hayley</i>'],['b','Brady<i> & Meghan</i>'],['t','Tetons']].map(([k,t])=>`<button data-k="${k}" aria-pressed="${k==who}">${t}</button>`).join('')+'<button class="sp" data-k="x">Close</button>';$('#rplay').textContent=auto?'Pause':'Go';$('#rspd').textContent={.6:'Cruise',1:'Zip',2.2:'Warp'}[zip]}
 $('#rtop').onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(k)k=='x'?endRide():startRide(k)};
 $('#rplay').onclick=()=>{if(cam>=end-1)cam=0;auto=!auto;ui()};$('#rspd').onclick=()=>{zip=zip==.6?1:zip==1?2.2:.6;ui()};
 $('#rpos').oninput=e=>{cam=e.target.value/1000*end;vel=0};
