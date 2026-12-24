@@ -66,17 +66,29 @@ const img=(id,k=0)=>PH[id]?.[k]?'img/'+PH[id][k].f:'';
 let tt;function toast(m){$('#toast').textContent=m;$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('#toast').hidden=true,2600)}
 /* ---------- state ---------- */
 function calc(){R.w=build('w');R.b=build('b');warp()}
-function change(fn,msg){hist.push(JSON.stringify(S));if(hist.length>60)hist.shift();fut=[];fn();calc();save();render();dirty();if(msg)toast(msg)}
-function step(a,b){if(!a.length)return;b.push(JSON.stringify(S));S=JSON.parse(a.pop());calc();save();render();dirty()}
+function change(fn,msg){const was=secs();hist.push(JSON.stringify(S));if(hist.length>60)hist.shift();fut=[];fn();mark(was);calc();save();render();dirty();if(msg)toast(msg)}
+function step(a,b){if(!a.length)return;const was=secs();b.push(JSON.stringify(S));S=JSON.parse(a.pop());mark(was);calc();save();render();dirty()}
 function clean(o){const g=structuredClone(S);for(const c of['w','b']){const x=o?.[c];if(!x)continue;const d={...DEF(c),...x};if(!N[d.start])d.start=DEF(c).start;if(!N[d.end])d.end='moose';d.stops=(Array.isArray(d.stops)?d.stops:[]).filter(s=>N[s?.id]).map(s=>({id:s.id,h:s.h==='z'?'z':Math.min(12,Math.max(0,+s.h||0))}));
   for(const[k,a,b]of[['max',2,16],['leave',0,20],['brk',0,60],['mpg',5,150],['gas',0,20],['wh',100,900],['kwh',0,5],['nightly',0,2000],['food',0,1000],['people',1,12]])d[k]=Math.min(b,Math.max(a,Number.isFinite(+d[k])?+d[k]:DEF(c)[k]));
   if(!/^\d{4}-\d\d-\d\d$/.test(d.depart))d.depart=DEF(c).depart;if(!/^#[0-9a-f]{6}$/i.test(d.color))d.color=COL[c];if(!['sedan','suv','van','truck'].includes(d.car))d.car='sedan';d.fuel=d.fuel=='ev'?'ev':'gas';g[c]=d}
  if(Array.isArray(o?.pack))g.pack=o.pack.slice(0,200).map(p=>({t:String(p.t).slice(0,120),d:!!p.d}));if(/^\d{4}-\d\d-\d\d$/.test(o?.meet))g.meet=o.meet;return g}
+/* On the public website TRIP_SHARE is a small shared note holding the plan. Each section is stored with the time it changed. */
+const SHARE=window.TRIP_SHARE||'',KEYS=['w','b','pack','meet'],touched=new Set();let busy=false,failed=0,again=0;
+const secs=()=>Object.fromEntries(KEYS.map(k=>[k,JSON.stringify(S[k])]));
+const mark=was=>KEYS.forEach(k=>{if(JSON.stringify(S[k])!==was[k])touched.add(k)});
+async function readShare(){const x=await fetch(SHARE,{cache:'no-store',signal:AbortSignal.timeout?.(9000)});if(!x.ok)throw Error(x.status);const t=await x.text();try{const o=JSON.parse(t);return o&&typeof o=='object'?o:{}}catch{return{}}}
+async function syncShare(){if(busy){again=1;return}busy=true;again=0;try{const o=await readShare(),mine=[...touched];
+ const inc={};KEYS.forEach(k=>{if(!touched.has(k)&&o[k]?.d!==undefined)inc[k]=o[k].d});const m=clean(inc),diff=Object.keys(inc).filter(k=>JSON.stringify(m[k])!==JSON.stringify(S[k]));
+ if(diff.length&&!document.activeElement?.closest?.('#body input:not([type=checkbox]),#body select')&&!drag){diff.forEach(k=>S[k]=m[k]);hist=[];fut=[];try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}calc();render();dirty();if(ready)toast('Someone just updated the trip')}
+ if(mine.length){const sent=secs();mine.forEach(k=>o[k]={t:Date.now(),d:JSON.parse(sent[k])});KEYS.forEach(k=>o[k]??={t:Date.now(),d:JSON.parse(sent[k])});
+  const x=await fetch(SHARE,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(o),signal:AbortSignal.timeout?.(9000)});if(!x.ok)throw Error(x.status);mine.forEach(k=>{if(JSON.stringify(S[k])===sent[k])touched.delete(k)})}
+ ready=true;failed=0;stat(touched.size?'Saving for everyone…':'Changes save for everyone with this link.')}catch(e){failed++;stat(touched.size?'Could not reach the shared trip. Your change is on this device and will keep trying.':'Could not reach the shared trip right now. Trying again.')}
+ busy=false;if(again)syncShare()}
 let db=null,ready=false,sync='',sent={},queue=Promise.resolve();
 const parts=()=>({w:S.w,b:S.b,more:{pack:S.pack,meet:S.meet}});
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}if(!db||!ready)return;for(const[k,v]of Object.entries(parts())){const j=JSON.stringify(v);if(sent[k]===j)continue;sent[k]=j;queue=queue.then(()=>db.doc('trip/'+k).set(JSON.parse(j))).then(()=>stat('Saved. Everyone with edit access sees the same trip.'),()=>stat('Saved on this device only. Ask Will for edit access to change the shared trip.'))}}
-function stat(m){sync=m;const e=$('#sync');if(e)e.textContent=m}
-async function connect(){try{db=await window.claude?.use?.('db')}catch{}if(!db){stat('Saved on this device.');return}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}if(SHARE){stat('Saving for everyone…');clearTimeout(save.t);save.t=setTimeout(syncShare,500);return}if(!db||!ready)return;for(const[k,v]of Object.entries(parts())){const j=JSON.stringify(v);if(sent[k]===j)continue;sent[k]=j;queue=queue.then(()=>db.doc('trip/'+k).set(JSON.parse(j))).then(()=>stat('Saved. Everyone with edit access sees the same trip.'),()=>stat('Saved on this device only. Ask Will for edit access to change the shared trip.'))}}
+function stat(m){sync=m;document.querySelectorAll('.sync').forEach(e=>e.textContent=m)}
+async function connect(){if(SHARE){await syncShare();setInterval(()=>{if(!document.hidden&&!window.riding)syncShare()},10000);document.addEventListener('visibilitychange',()=>document.hidden||syncShare());return}try{db=await window.claude?.use?.('db')}catch{}if(!db){stat('Saved on this device.');return}
  let got=false;try{db.collection('trip').onSnapshot(sn=>{const o={};sn.docs.forEach(x=>o[x.id]=x.data());if(!got&&sn.metadata?.fromCache&&!sn.docs.length)return;got=true;ready=true;
   const n=JSON.parse(JSON.stringify({w:o.w,b:o.b,pack:o.more?.pack,meet:o.more?.meet}));const m=clean(n);let diff=false;for(const k of['w','b','pack','meet'])if(n[k]!==undefined&&JSON.stringify(m[k])!==JSON.stringify(S[k])&&!document.activeElement?.closest?.('#body input'))diff=true;
   for(const k of['w','b'])if(o[k])sent[k]??=JSON.stringify(m[k]);
@@ -180,7 +192,7 @@ function sugg(q=''){const s=q.trim().toLowerCase();let o=D.nodes.filter(n=>!has(
 const VIEW={
 Route(){const s=S[cur],r=R[cur],key=s.stops.map(x=>x.id).join();
  return`<div class="stats"><div><b>${mi(r.mi)}</b><span>${r.uniq.length} states</span></div><div><b>${hm(r.hr)}</b><span>driving</span></div><div><b>${r.days.length} ${r.days.length>1?'days':'day'}</b><span>${r.nights} ${r.nights==1?'night':'nights'} out</span></div></div>
- <div><h3>Pick a style, then change anything</h3></div><div class="pre">${PRE[cur].map((p,i)=>`<button data-a="pre" data-n="${i}" aria-pressed="${p[2].join()==key}">${`<img src="${img(p[3])}" alt="">`}<span>${p[0]}</span><small>${p[1]}</small></button>`).join('')}</div>
+ <div><h3>Pick a style, then change anything</h3><p class="note sync">${esc(sync)}</p></div><div class="pre">${PRE[cur].map((p,i)=>`<button data-a="pre" data-n="${i}" aria-pressed="${p[2].join()==key}">${`<img src="${img(p[3])}" alt="">`}<span>${p[0]}</span><small>${p[1]}</small></button>`).join('')}</div>
  <ol class="st">${stop(s.start,'start')}${s.stops.map((x,i)=>stop(x.id,i,x.h)).join('')}${stop(s.end,'end')}</ol>
  <div class="row"><button data-a="surprise" class="sun">Surprise detour</button><button data-a="rev">Flip stop order</button><button data-a="opt">Tidy order</button></div>
  <div><h3>Add a stop</h3><p class="note">Or drag the road on the map onto any pin. On a phone, press and hold the road first.</p></div>
@@ -213,7 +225,7 @@ Pack(){const n=S.pack.filter(p=>p.d).length;return`<h2>${n} of ${S.pack.length} 
 Setup(){const s=S[cur];return`<h2>${WHO[cur]}'s ride</h2><div style="background:var(--card);border:3px solid var(--ink);border-radius:18px;padding:14px;text-align:center"><div style="max-width:260px;margin:auto">${car(s.color,s.car)}</div></div>
  <div class="g2"><label>Vehicle<select id="f-car" data-f="car">${[['sedan','Sedan'],['suv','SUV'],['van','Van'],['truck','Pickup']].map(([k,t])=>`<option value="${k}"${k==s.car?' selected':''}>${t}</option>`).join('')}</select></label><label>Paint and route color<input type="color" id="f-color" data-f="color" value="${s.color}"></label>
  <label>Start<select id="f-start" data-f="start">${opts(s.start)}</select></label><label>Finish<select id="f-end" data-f="end">${opts(s.end)}</select></label></div><label>Breaks: ${s.brk} minutes per hour driven<input type="range" id="f-brk" data-f="brk" min="0" max="30" value="${s.brk}"></label><p class="note">Covers fuel or charging, food and bathrooms. It moves every arrival time.</p>
- <button data-a="reset">Reset both routes to the originals</button><p class="note" id="sync">${esc(sync)}</p>`}};
+ <button data-a="reset">Reset both routes to the originals</button><p class="note sync">${esc(sync)}</p>`}};
 const HR=[[0,'Drive past'],[.5,'30 min'],[1,'1 hour'],[2,'2 hours'],[3,'3 hours'],[5,'Half day'],[8,'Full day'],['z','Sleep here']];
 function stop(id,i,h){const n=N[id],e=typeof i=='string',s=S[cur].stops.length;return`<li><button class="pin" data-a="see" data-i="${id}" aria-label="Show ${esc(n.n)}" style="background-image:url(${img(id)})"></button><div>${esc(n.n)}<small>${e?(i=='start'?'Start':'Finish'):n.s}</small>${e?'':`<select data-h="${i}" id="h${i}" aria-label="Time at ${esc(n.n)}">${HR.map(([v,t])=>`<option value="${v}"${String(v)==String(h)?' selected':''}>${t}</option>`).join('')}</select>`}</div>${e?'':`<span class="ctl"><button data-a="mv" data-n="${i}" data-d="-1" aria-label="Move up"${i?'':' disabled'}>${ic('up')}</button><button class="dn" data-a="mv" data-n="${i}" data-d="1" aria-label="Move down"${i<s-1?'':' disabled'}>${ic('down')}</button><button data-a="drop" data-c="${cur}" data-i="${id}" aria-label="Remove">${ic('x')}</button></span>`}</li>`}
 
